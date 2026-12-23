@@ -2,9 +2,9 @@
 declare(strict_types=1);
 
 // Exercise the standalone program, including status and both output streams.
-chdir(__DIR__);
-const LEFT = 'fixtures/before.txt';
-const RIGHT = 'fixtures/after.html';
+const SCRIPT = __DIR__ . '/../compare.php';
+const LEFT = __DIR__ . '/fixtures/before.txt';
+const RIGHT = __DIR__ . '/fixtures/after.html';
 
 function check(bool $ok, string $message): void
 {
@@ -15,9 +15,9 @@ function check(bool $ok, string $message): void
 
 function run(int $expected, array $args, string $stdin = ''): string
 {
-    $proc = proc_open([PHP_BINARY, '../compare.php', ...$args], [
+    $proc = proc_open([PHP_BINARY, SCRIPT, ...$args], [
         ['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w'],
-    ], $pipes);
+    ], $pipes, __DIR__);
     fwrite($pipes[0], $stdin);
     fclose($pipes[0]);
     $out = stream_get_contents($pipes[1]);
@@ -76,7 +76,7 @@ try {
 } finally {
     unlink($oversize);
 }
-foreach ([[], ['--bad'], ['-', '-'], [LEFT, 'missing'], ['php://input', LEFT],
+foreach ([[], ['--bad'], ['-', '-'], [LEFT, __DIR__ . '/missing'], ['php://input', LEFT],
           ['--https', 'http://example.invalid', LEFT], ['https://example.invalid', LEFT],
           ['--https', 'https://user:pass@example.invalid', LEFT]] as $args) {
     run(2, $args);
