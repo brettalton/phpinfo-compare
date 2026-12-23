@@ -1,2 +1,9 @@
-
 .DS_Store
+# Keep local capture and report examples out of commits.
+/before.txt
+/after.txt
+/before.html
+/after.html
+/comparison.json
+/comparison.html
+/snapshots/
