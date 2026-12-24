@@ -1,0 +1,19 @@
+{
+    "name": "brettalton/phpinfo-compare",
+    "description": "Compare phpinfo HTML and PHP CLI snapshots in an application or on the command line.",
+    "type": "library",
+    "license": "GPL-2.0-only",
+    "require": {
+        "php": ">=8.4"
+    },
+    "suggest": {
+        "ext-dom": "Required for HTML snapshots.",
+        "ext-openssl": "Required for the CLI's optional HTTPS reader."
+    },
+    "autoload": {
+        "psr-4": {
+            "PhpInfoCompare\\": "src/"
+        }
+    },
+    "bin": ["compare.php"]
+}

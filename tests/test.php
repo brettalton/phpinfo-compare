@@ -1,6 +1,10 @@
 <?php
 declare( strict_types = 1 );
 
+use PhpInfoCompare\Comparator;
+
+require_once __DIR__ . '/../src/Comparator.php';
+
 // Resolve every input from this file so CI and local runs can start in any directory.
 //
 const SCRIPT = __DIR__ . '/../compare.php';
@@ -116,6 +120,72 @@ function testMixedFormats(): void
     check( str_contains( $all, 'equal "Core / display_errors' ), 'Missing unchanged directive with --all' );
 }
 
+function testLibrary( string $text, string $html ): void
+{
+    // An application should receive the same data as a CLI consumer, without output or global state.
+    //
+    $json = runCli( SAME, [ '--format=json', '--exit-zero', '-', RIGHT ], $text );
+    $expected = json_decode( $json, true, flags: JSON_THROW_ON_ERROR );
+    $directory = getcwd();
+    ob_start();
+    $report = Comparator::compare( $text, $html );
+    $all = Comparator::compare( $text, $text, all: true );
+    $output = ob_get_clean();
+
+    check( $report === $expected && $report['differences'] === 4, 'CLI and library results disagree' );
+    check( $output === '' && getcwd() === $directory, 'Comparison changed the caller environment' );
+    check( $all['differences'] === 0 && count( $all['rows'] ) === 9, 'Unexpected rows from repeated calls' );
+
+    // A path or URL passed to the library is plain input. It must never be opened.
+    //
+    $invalid = [ LEFT, 'https://example.invalid/', '', "phpinfo()\ninvalid => \0", str_repeat( 'x', Comparator::MAX_BYTES + 1 ) ];
+
+    foreach ( $invalid as $input )
+    {
+
+        try
+        {
+            Comparator::compare( $text, $input );
+        }
+
+        catch ( RuntimeException $error )
+        {
+            check( str_starts_with( $error->getMessage(), 'After input:' ), 'Missing input label' );
+            continue;
+        }
+
+        throw new RuntimeException( 'Library accepted invalid input' );
+    }
+}
+
+function testNativeFormatting(): void
+{
+    // The PHP text renderer includes module credits. The HTML renderer pads two-cell rows.
+    //
+    $text = "phpinfo()\nPhar\nSupported handlers => a b \nModule credits go here.\n"
+        . "Directive => Local Value => Master Value\nphar.example => value  => value\n";
+    $html = '<h2>Phar</h2><table>'
+        . '<tr><td class="e">Supported handlers </td><td class="v">a b  </td></tr>'
+        . '<tr><td class="e">phar.example</td><td class="v">value </td><td class="v">value</td></tr></table>';
+    $same = Comparator::compare( $text, $html );
+    check( $same['differences'] === 0, 'Formatting created a false difference' );
+
+    $changed = Comparator::compare( $text, str_replace( 'value </td>', 'value</td>', $html ) );
+    check( $changed['differences'] === 1, 'A meaningful trailing space was lost' );
+}
+
+function testMaskedChanges(): void
+{
+    // Even when both displayed values are identical, a credential change must still count.
+    //
+    $left = "phpinfo()\napi_token => first";
+    $right = "phpinfo()\napi_token => second";
+    $report = Comparator::compare( $left, $right );
+    check( $report['differences'] === 1, 'A masked difference was lost' );
+    $row = $report['rows'][0];
+    check( $row['before'] === '[redacted]' && $row['after'] === '[redacted]', 'Unmasked credential' );
+}
+
 function testRepeatedSettings( string $text ): void
 {
     // The second build belongs to the original module. The third starts a new one.
@@ -200,6 +270,7 @@ function testRejectedInputs(): void
         [],
         [ '--bad' ],
         [ '-', '-' ],
+        [ '--exit-zero', LEFT, '-' ],
         [ LEFT, __DIR__ . '/missing' ],
         [ 'php://input', LEFT ],
         [ '--https', 'http://example.invalid', LEFT ],
@@ -237,6 +308,9 @@ $html = file_get_contents( RIGHT );
 
 testEquivalentInputs( $text, $html );
 testMixedFormats();
+testLibrary( $text, $html );
+testNativeFormatting();
+testMaskedChanges();
 testRepeatedSettings( $text );
 testReportPrivacy( $text, $html );
 testLargeInputs( $text );

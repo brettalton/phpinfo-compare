@@ -17,4 +17,6 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - run: php -l compare.php && php tests/test.php
+      - run: php -l compare.php && php -l src/Comparator.php
+      - run: php tests/test.php
+      - run: sh tests/test-cli.sh

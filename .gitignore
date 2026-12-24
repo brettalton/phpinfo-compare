@@ -7,3 +7,5 @@
 /comparison.json
 /comparison.html
 /snapshots/
+/vendor/
+/composer.lock
