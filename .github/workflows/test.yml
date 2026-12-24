@@ -20,3 +20,32 @@ jobs:
       - run: php -l compare.php && php -l src/Comparator.php
       - run: php tests/test.php
       - run: sh tests/test-cli.sh
+
+  ubuntu:
+    name: Ubuntu ${{ matrix.release }} (${{ matrix.arch }})
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ['26.04', '26.10']
+        arch: [amd64, arm64]
+    container: ubuntu:${{ matrix.release }}
+    steps:
+      - name: Verify Ubuntu release and install distribution packages
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          . /etc/os-release
+          echo "$PRETTY_NAME ($(dpkg --print-architecture))"
+          test "$VERSION_ID" = "${{ matrix.release }}"
+          test "$(dpkg --print-architecture)" = "${{ matrix.arch }}"
+
+          apt-get update -qq
+          apt-get install -y --no-install-recommends git ca-certificates php-cli php-xml
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: php --version
+      - run: php tests/test.php
+      - run: sh tests/test-cli.sh

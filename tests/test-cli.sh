@@ -39,6 +39,26 @@ test_literal_paths()
     grep -qx '0 differences' out
 }
 
+test_upload_limit()
+{
+    # Exercise native configuration output from the running PHP build, without loading request data.
+    #
+    php -d upload_max_filesize=2M -r 'phpinfo( INFO_CONFIGURATION );' > before.txt
+    php -d upload_max_filesize=8M -r 'phpinfo( INFO_CONFIGURATION );' |
+        "$compare" --exit-zero before.txt - > out
+
+    cmp out - <<'EXPECTED'
+2 differences
+changed "PHP Core / upload_max_filesize (local)"  before="2M"  after="8M"
+changed "PHP Core / upload_max_filesize (master)"  before="2M"  after="8M"
+EXPECTED
+    cat out
+
+    php -d upload_max_filesize=2M -r 'phpinfo( INFO_CONFIGURATION );' |
+        "$compare" before.txt - > out
+    grep -qx '0 differences' out
+}
+
 test_errors()
 {
     # A report-only job still has to fail on input and output errors.
@@ -57,5 +77,6 @@ test_errors()
 
 test_pipeline
 test_literal_paths
+test_upload_limit
 test_errors
 printf '%s\n' 'CLI pipeline and redirection checks passed.'

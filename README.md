@@ -27,6 +27,52 @@ added "example / new flag (local)"  before=(absent)  after="no value"
 removed "example / obsolete (local)"  before="no value"  after=(absent)
 ```
 
+## Diagnose an upload limit
+
+An upload works in staging but fails in production. To reproduce a configuration
+change on one machine, run these commands from the repository root. The `-d`
+options apply only to those PHP processes. Your `php.ini` stays untouched.
+
+```sh
+snapshots=$( mktemp -d )
+php -d upload_max_filesize=2M -r 'phpinfo( INFO_CONFIGURATION );' > "$snapshots/before.txt"
+php -d upload_max_filesize=8M -r 'phpinfo( INFO_CONFIGURATION );' |
+    ./compare.php --exit-zero "$snapshots/before.txt" -
+```
+
+```text
+2 differences
+changed "PHP Core / upload_max_filesize (local)"  before="2M"  after="8M"
+changed "PHP Core / upload_max_filesize (master)"  before="2M"  after="8M"
+```
+
+One directive changed in two places. The local value is effective for this
+request. The master value is the startup default. For an actual website,
+compare private snapshots from the two web runtimes, which may load different
+configuration files from the CLI. Also check `post_max_size` for the whole
+request. Keep snapshots private and remove them when finished.
+
+### Check the fix in a build
+
+Use the same shell and the original snapshot. A build that requires matching
+settings can keep the default exit codes. This run reproduces the original
+limit and shows the status returned to the caller.
+
+```sh
+status=0
+php -d upload_max_filesize=2M -r 'phpinfo( INFO_CONFIGURATION );' |
+    ./compare.php "$snapshots/before.txt" - || status=$?
+printf 'Exit status %s\n' "$status"
+```
+
+```text
+0 differences
+Exit status 0
+```
+
+Repeating the 8M comparison without `--exit-zero` returns 1. A missing or
+invalid snapshot returns 2. A build can handle those outcomes separately.
+
 ## Use it in a PHP application
 
 The [comparator](src/Comparator.php) takes two strings containing snapshot
@@ -34,7 +80,12 @@ The [comparator](src/Comparator.php) takes two strings containing snapshot
 It never opens paths or URLs, reads stdin, prints output or exits. Catch
 `RuntimeException` to handle an unreadable snapshot in your own application.
 
-```php
+This example prints a concise change list for a deployment log without
+printing the setting values. Run the block from the repository root.
+
+```sh
+php <<'PHP'
+<?php
 use PhpInfoCompare\Comparator;
 
 require_once __DIR__ . '/src/Comparator.php';
@@ -47,6 +98,14 @@ foreach ( $report['rows'] as $row )
 {
     printf( "%s %s (%s)\n", $row['status'], $row['name'], $row['scope'] );
 }
+PHP
+```
+
+```text
+changed memory_limit (local)
+changed upload_max_filesize (master)
+added new flag (local)
+removed obsolete (local)
 ```
 
 Pass `all: true` as the third argument to include matches. For an application
@@ -154,5 +213,9 @@ The old example export has been replaced by small synthetic fixtures.
 
 Run `php tests/test.php` for the offline library and CLI suite. It requires
 DOM and `proc_open`. Run `sh tests/test-cli.sh` to exercise real Unix pipes,
-redirection and failure handling. See the [PHP manual](https://www.php.net/manual/en/function.phpinfo.php)
+redirection and the upload-limit example. [GitHub Actions](https://github.com/brettalton/phpinfo-compare/actions/workflows/test.yml)
+tests PHP 8.4, 8.5 and 8.6, plus Ubuntu's own PHP packages on 26.04 LTS
+and 26.10 for x86-64 and ARM64.
+
+See the [PHP manual](https://www.php.net/manual/en/function.phpinfo.php)
 for capture flags and [LICENSE](LICENSE) for the GPL terms.
