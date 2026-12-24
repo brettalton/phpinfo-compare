@@ -1,0 +1,7 @@
+#!/usr/bin/env php
+<?php
+declare( strict_types = 1 );
+
+// Keep Composer's named command and the standalone script on the same code path.
+//
+require dirname( __DIR__ ) . '/compare.php';

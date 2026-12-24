@@ -59,10 +59,10 @@ settings can keep the default exit codes. This run reproduces the original
 limit and shows the status returned to the caller.
 
 ```sh
-status=0
+compare_exit=0
 php -d upload_max_filesize=2M -r 'phpinfo( INFO_CONFIGURATION );' |
-    ./compare.php "$snapshots/before.txt" - || status=$?
-printf 'Exit status %s\n' "$status"
+    ./compare.php "$snapshots/before.txt" - || compare_exit=$?
+printf 'Exit status %s\n' "$compare_exit"
 ```
 
 ```text
@@ -108,11 +108,33 @@ added new flag (local)
 removed obsolete (local)
 ```
 
-Pass `all: true` as the third argument to include matches. For an application
-that already uses Composer, add this Git repository as a VCS repository and
-require `brettalton/phpinfo-compare` at `dev-master`. Commit your application's
-lock file to pin the revision. Composer loads the class through PSR-4, so
-omit the `require_once` above. The installed CLI is `vendor/bin/compare.php`.
+Pass `all: true` as the third argument to include matches.
+
+### Install with Composer
+
+For a build check, run these commands in the application that owns your
+`composer.json`. This installs the package directly from GitHub.
+
+```sh
+composer config repositories.phpinfo-compare vcs https://github.com/brettalton/phpinfo-compare.git
+composer require --dev brettalton/phpinfo-compare:dev-master
+```
+
+Commit `composer.lock` to pin the revision. Omit `--dev` if the application
+needs the comparator in production. With Composer's autoloader already
+loaded, omit the `require_once` above and call
+`\PhpInfoCompare\Comparator::compare( $before, $after )` with the two strings.
+
+Save a JSON report from two snapshot files in the application directory.
+
+```sh
+vendor/bin/phpinfo-compare --exit-zero --format=json before.txt after.txt > comparison.json
+```
+
+With a custom binary directory, use `composer exec -- phpinfo-compare` in
+place of `vendor/bin/phpinfo-compare`. Existing scripts can keep using
+`vendor/bin/compare.php`. In a checkout of this repository, run
+`./bin/phpinfo-compare` or `php compare.php` directly.
 
 ## Compare your installations
 
@@ -211,9 +233,12 @@ structure intact. Pass the two sources as arguments. There are no URLs or
 credentials to edit in the file. Direct web requests to the CLI return 404.
 The old example export has been replaced by small synthetic fixtures.
 
-Run `php tests/test.php` for the offline library and CLI suite. It requires
-DOM and `proc_open`. Run `sh tests/test-cli.sh` to exercise real Unix pipes,
-redirection and the upload-limit example. [GitHub Actions](https://github.com/brettalton/phpinfo-compare/actions/workflows/test.yml)
+From this repository, run `composer test` or run `php tests/test.php` and
+`sh tests/test-cli.sh` directly. The suites require DOM and `proc_open` and
+cover the library, CLI, pipes, redirection and upload-limit example.
+`sh tests/test-composer.sh` also installs a local copy into a temporary
+Composer application and compares both commands with the autoloaded class.
+[GitHub Actions](https://github.com/brettalton/phpinfo-compare/actions/workflows/test.yml)
 tests PHP 8.4, 8.5 and 8.6, plus Ubuntu's own PHP packages on 26.04 LTS
 and 26.10 for x86-64 and ARM64.
 

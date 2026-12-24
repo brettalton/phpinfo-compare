@@ -54,8 +54,12 @@ changed "PHP Core / upload_max_filesize (master)"  before="2M"  after="8M"
 EXPECTED
     cat out
 
+    # Capture the pipeline status as a build would, including in zsh where status is read-only.
+    #
+    compare_exit=0
     php -d upload_max_filesize=2M -r 'phpinfo( INFO_CONFIGURATION );' |
-        "$compare" before.txt - > out
+        "$compare" before.txt - > out || compare_exit=$?
+    [ "$compare_exit" -eq 0 ]
     grep -qx '0 differences' out
 }
 

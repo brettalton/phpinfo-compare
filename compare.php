@@ -19,7 +19,10 @@ if ( PHP_SAPI !== 'cli' )
 require_once __DIR__ . '/src/Comparator.php';
 
 const USAGE = <<<'HELP'
-Usage: php compare.php [--format=text|json|html] [--all] [--https] [--exit-zero] BEFORE AFTER
+Usage: phpinfo-compare [options] BEFORE AFTER
+       php compare.php [options] BEFORE AFTER
+
+Options: --format=text|json|html  --all  --https  --exit-zero  --help
 
 Compare two phpinfo() HTML files or php -i text snapshots.
 Use - for one input from stdin. Use --https to allow HTTPS URLs.

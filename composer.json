@@ -15,5 +15,11 @@
             "PhpInfoCompare\\": "src/"
         }
     },
-    "bin": ["compare.php"]
+    "bin": ["bin/phpinfo-compare", "compare.php"],
+    "scripts": {
+        "test": [
+            "@php tests/test.php",
+            "sh tests/test-cli.sh"
+        ]
+    }
 }

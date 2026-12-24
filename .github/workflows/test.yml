@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - run: php -l compare.php && php -l src/Comparator.php
+      - run: php -l compare.php && php -l bin/phpinfo-compare && php -l src/Comparator.php
       - run: php tests/test.php
       - run: sh tests/test-cli.sh
 
@@ -49,3 +49,16 @@ jobs:
       - run: php --version
       - run: php tests/test.php
       - run: sh tests/test-cli.sh
+      - name: Check Composer integration and shell callers
+        if: matrix.release == '26.04' && matrix.arch == 'amd64'
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get install -y --no-install-recommends composer bash dash zsh
+          composer --no-plugins validate --strict
+          sh tests/test-composer.sh
+
+          for interpreter in dash bash zsh
+          do
+            "$interpreter" tests/test-cli.sh
+          done
